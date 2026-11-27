@@ -41,7 +41,10 @@ class DiagnosticoCasosDeUso {
   async crear(parcelaId, archivo, actor) {
     // 1. Permiso sobre la parcela (rechazar antes de llamar al modelo, que es lo más costoso)
     const accion = actor.rol === 'TECNICO' ? 'ver' : 'editar';
-    const { parcela } = await this.accesoParcela.verificar(parcelaId, actor, accion);
+    const { parcela, finca } = await this.accesoParcela.verificar(parcelaId, actor, accion);
+    if (!finca.activo) {
+      throw new AppError('No se pueden registrar diagnósticos en una finca inactiva.', 400);
+    }
     if (!parcela.activo) {
       throw new AppError('No se pueden registrar diagnósticos en una parcela inactiva.', 400);
     }
@@ -77,6 +80,7 @@ class DiagnosticoCasosDeUso {
           confianza: resultado.principal.probabilidad,
           // Advertencias de calidad del modelo (foto desenfocada, oscura, poca hoja...)
           advertencias: prediccion.advertencias || [],
+          calidad: prediccion.calidad || null,
         },
         resultado.detalle,
       );
@@ -94,9 +98,8 @@ class DiagnosticoCasosDeUso {
       detalle: `${resultado.principal.codigo} ${resultado.principal.probabilidad}`,
     });
 
-    const diagnostico = await this.obtener(id, actor);
-    // Las medidas de calidad solo se muestran al crear (no se guardan).
-    return { ...diagnostico, calidad: prediccion.calidad || null };
+    // Las medidas de calidad ahora se guardan con el diagnóstico (script 13).
+    return this.obtener(id, actor);
   }
 
   /** Diagnóstico completo, con las recomendaciones de la enfermedad final. */

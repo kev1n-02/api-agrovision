@@ -30,10 +30,15 @@ class Diagnostico {
     this.estado = datos.estado;
     this.enfermedadConfirmadaId = datos.enfermedadConfirmadaId;
     this.enfermedadConfirmada = datos.enfermedadConfirmada;
+    this.codigoConfirmada = datos.codigoConfirmada; // código de la enfermedad confirmada (para el color en el front)
     this.revisadoPor = datos.revisadoPor;
     this.fechaRevision = datos.fechaRevision;
     this.observaciones = datos.observaciones;
     this.advertencias = datos.advertencias || []; // calidad de la foto según el modelo
+    // Medidas de la foto: { brillo, nitidez, fraccion_verde, limites: { brillo_min, brillo_max, nitidez_min, verde_min } }
+    this.calidad = datos.calidad || null;
+    // Qué tan bien reconoce el modelo cada enfermedad (del notebook); null si no se cargó
+    this.metricasModelo = datos.metricasModelo || null;
     this.fecha = datos.fecha;
     this.detalle = datos.detalle || [];       // probabilidad por enfermedad
   }

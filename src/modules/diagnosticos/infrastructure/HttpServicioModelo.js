@@ -49,7 +49,8 @@ class HttpServicioModelo extends ServicioModelo {
       umbrales: cuerpo.umbrales || {},
       modelo: cuerpo.modelo,
       advertencias: Array.isArray(cuerpo.advertencias) ? cuerpo.advertencias.map(String) : [],
-      calidad: cuerpo.calidad || null,
+      // Medidas de la foto y los límites vistos en el entrenamiento (para el gráfico de calidad).
+      calidad: cuerpo.calidad ? { ...cuerpo.calidad, limites: cuerpo.limites_calidad || null } : null,
     };
   }
 

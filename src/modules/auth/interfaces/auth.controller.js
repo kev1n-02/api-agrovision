@@ -9,13 +9,11 @@ const { exito } = require('../../../shared/utils/respuesta');
 class AuthController {
   /**
    * @param {import('../application/IniciarSesion')} iniciarSesion
-   * @param {import('../application/RegistrarUsuario')} registrarUsuario
    * @param {import('../application/ObtenerPerfil')} obtenerPerfil
    * @param {import('../application/CambiarContrasena')} cambiarContrasena
    */
-  constructor(iniciarSesion, registrarUsuario, obtenerPerfil, cambiarContrasena) {
+  constructor(iniciarSesion, obtenerPerfil, cambiarContrasena) {
     this.iniciarSesion = iniciarSesion;
-    this.registrarUsuario = registrarUsuario;
     this.obtenerPerfil = obtenerPerfil;
     this.cambiarContrasena = cambiarContrasena;
   }
@@ -35,16 +33,6 @@ class AuthController {
     try {
       const resultado = await this.iniciarSesion.ejecutar(req.body || {}, req.ip);
       return exito(res, 'Inicio de sesión correcto.', resultado);
-    } catch (error) {
-      return next(error);
-    }
-  };
-
-  /** POST /api/v1/auth/registro · siempre crea un PRODUCTOR */
-  registro = async (req, res, next) => {
-    try {
-      const usuario = await this.registrarUsuario.ejecutar(req.body || {}, 'PRODUCTOR');
-      return exito(res, 'Usuario registrado correctamente.', usuario.datosPublicos(), 201);
     } catch (error) {
       return next(error);
     }

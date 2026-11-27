@@ -16,13 +16,17 @@ function resumirDiagnosticos(diagnosticos) {
   const porEnfermedad = {};
   for (const d of diagnosticos) {
     const final = d.enfermedadConfirmadaId
-      ? { id: d.enfermedadConfirmadaId, nombre: d.enfermedadConfirmada }
+      ? { id: d.enfermedadConfirmadaId, nombre: d.enfermedadConfirmada, codigo: d.codigoConfirmada }
       : { id: d.enfermedadId, nombre: d.enfermedad, codigo: d.codigo };
     const clave = final.id;
     if (!porEnfermedad[clave]) {
-      porEnfermedad[clave] = { enfermedadId: final.id, enfermedad: final.nombre, casos: 0, primerDiagnostico: d.fecha };
+      porEnfermedad[clave] = {
+        enfermedadId: final.id, enfermedad: final.nombre, codigo: final.codigo || null,
+        casos: 0, sumaConfianza: 0, primerDiagnostico: d.fecha,
+      };
     }
     porEnfermedad[clave].casos += 1;
+    porEnfermedad[clave].sumaConfianza += Number(d.confianza) || 0;
     if (d.fecha < porEnfermedad[clave].primerDiagnostico) porEnfermedad[clave].primerDiagnostico = d.fecha;
   }
 
@@ -32,7 +36,10 @@ function resumirDiagnosticos(diagnosticos) {
     pendientes: diagnosticos.filter((d) => d.estado === 'pendiente').length,
     noConcluyentes: diagnosticos.filter((d) => !d.concluyente).length,
     conAdvertencias: diagnosticos.filter((d) => d.advertencias && d.advertencias.length > 0).length,
-    porEnfermedad: Object.values(porEnfermedad).sort((a, b) => b.casos - a.casos),
+    // Confianza promedio del modelo en cada enfermedad (para el gráfico del informe)
+    porEnfermedad: Object.values(porEnfermedad)
+      .map(({ sumaConfianza, ...e }) => ({ ...e, confianzaPromedio: Math.round((sumaConfianza / e.casos) * 10000) / 10000 }))
+      .sort((a, b) => b.casos - a.casos),
   };
 }
 

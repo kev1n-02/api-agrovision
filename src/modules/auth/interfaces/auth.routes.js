@@ -10,11 +10,11 @@ const { pool } = require('../../../config/database');
 const contrasena = require('../../../shared/security/contrasena');
 const token = require('../../../shared/security/token');
 const BitacoraRepository = require('../../../shared/bitacora/BitacoraRepository');
+const LimiteIntentos = require('../../../shared/security/limiteIntentos');
 const { requiereToken } = require('../../../shared/middlewares/auth.middleware');
 
 const PgUsuarioRepository = require('../infrastructure/PgUsuarioRepository');
 const IniciarSesion = require('../application/IniciarSesion');
-const RegistrarUsuario = require('../application/RegistrarUsuario');
 const ObtenerPerfil = require('../application/ObtenerPerfil');
 const CambiarContrasena = require('../application/CambiarContrasena');
 const AuthController = require('./auth.controller');
@@ -23,9 +23,16 @@ const AuthController = require('./auth.controller');
 const usuarioRepository = new PgUsuarioRepository(pool);
 const bitacora = new BitacoraRepository(pool);
 
+// Límite de intentos fallidos de login (hallazgo A3):
+//   - 5 por correo cada 15 minutos (protege cada cuenta)
+//   - 20 por IP cada 15 minutos (frena a quien prueba muchos correos)
+const limites = {
+  porCorreo: new LimiteIntentos({ maximo: 5, minutos: 15 }),
+  porIp: new LimiteIntentos({ maximo: 20, minutos: 15 }),
+};
+
 const controller = new AuthController(
-  new IniciarSesion(usuarioRepository, contrasena, token, bitacora),
-  new RegistrarUsuario(usuarioRepository, contrasena, bitacora),
+  new IniciarSesion(usuarioRepository, contrasena, token, bitacora, limites),
   new ObtenerPerfil(usuarioRepository),
   new CambiarContrasena(usuarioRepository, contrasena, bitacora),
 );
@@ -33,8 +40,8 @@ const controller = new AuthController(
 // ---------- Rutas ----------
 const router = express.Router();
 
+// No hay registro público: las cuentas las crea el administrador (POST /usuarios).
 router.post('/login', controller.login);
-router.post('/registro', controller.registro);
 router.get('/perfil', requiereToken, controller.perfil);
 router.patch('/contrasena', requiereToken, controller.contrasena);
 

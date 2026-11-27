@@ -29,6 +29,7 @@ class Informe {
     this.fechaCrea = datos.fechaCrea;
     this.emitidoPor = datos.emitidoPor;
     this.fechaEmision = datos.fechaEmision;
+    this.dictamen = datos.dictamen || null;      // conclusión oficial del técnico (obligatoria para emitir)
     this.contenido = datos.contenido;             // solo en el detalle
   }
 

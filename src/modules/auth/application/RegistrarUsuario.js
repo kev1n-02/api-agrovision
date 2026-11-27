@@ -1,5 +1,7 @@
 // =====================================================================
 // CAPA APPLICATION · Caso de uso: registrar un usuario
+// Lo usan el administrador (desde la web) y el script crearAdmin.
+// Ya no hay registro público: solo el administrador crea cuentas.
 // Pasos:
 //   1. Validar los datos con las reglas del dominio.
 //   2. Verificar que el correo y la cédula no estén registrados.
@@ -26,7 +28,7 @@ class RegistrarUsuario {
   /**
    * @param {object} datos  { cedula, nombres, correo, contrasena }
    * @param {string} nombreRol  'PRODUCTOR' por defecto
-   * @param {number|null} usuarioCreaId  Quién lo registra (null si es autoregistro)
+   * @param {number|null} usuarioCreaId  Quién lo registra (null = script crearAdmin)
    * @returns {Promise<Usuario>}
    */
   async ejecutar(datos, nombreRol = 'PRODUCTOR', usuarioCreaId = null) {
@@ -52,11 +54,15 @@ class RegistrarUsuario {
     // La contraseña se convierte en hash ANTES de llegar a la base de datos.
     const contrasenaHash = await this.servicioContrasena.hashear(datos.contrasena);
 
+    // Si la cuenta la crea otra persona (el administrador), la contraseña
+    // inicial es temporal: el usuario debe cambiarla en su primer ingreso.
+    // La cuenta del administrador creada con el script crearAdmin no.
     const usuario = await this.usuarioRepository.crear({
       ...limpio,
       contrasenaHash,
       rolId,
       usuarioCreaId,
+      debeCambiar: usuarioCreaId !== null,
     });
 
     await this.bitacora.registrar({

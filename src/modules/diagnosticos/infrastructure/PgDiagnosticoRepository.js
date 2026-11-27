@@ -8,13 +8,13 @@ const Diagnostico = require('../domain/Diagnostico');
 
 const SELECT_DIAGNOSTICO = `
   select d.dia_id, d.dia_par_id, p.par_codigo, f.fin_id, f.fin_nombre,
-         m.mod_nombre || ' v' || m.mod_version as modelo,
+         m.mod_nombre || ' v' || m.mod_version as modelo, m.mod_metricas,
          d.dia_usu_id, u.usu_nombres,
          d.dia_enf_id, e.enf_nombre, e.enf_codigo, d.dia_confianza, d.dia_estado,
-         d.dia_enf_confirmada_id, ec.enf_nombre as enf_confirmada,
+         d.dia_enf_confirmada_id, ec.enf_nombre as enf_confirmada, ec.enf_codigo as enf_confirmada_codigo,
          rv.usu_nombres as revisor,
          to_char(d.dia_fecha_revision, 'YYYY-MM-DD HH24:MI:SS') as dia_fecha_revision,
-         d.dia_observaciones, d.dia_advertencias,
+         d.dia_observaciones, d.dia_advertencias, d.dia_calidad,
          to_char(d.dia_fecha_crea, 'YYYY-MM-DD HH24:MI:SS') as dia_fecha,
          exists (select 1 from dia_detalle x where x.det_dia_id = d.dia_id and x.det_supera_umbral) as concluyente
   from diagnostico d
@@ -52,22 +52,24 @@ class PgDiagnosticoRepository extends DiagnosticoRepository {
 
       const { rows } = await cliente.query(
         `insert into diagnostico (dia_par_id, dia_mod_id, dia_usu_id, dia_imagen_ruta, dia_imagen_hash,
-                                  dia_enf_id, dia_confianza, dia_advertencias)
-         values ($1, $2, $3, $4, $5, $6, $7, $8)
+                                  dia_enf_id, dia_confianza, dia_advertencias, dia_calidad)
+         values ($1, $2, $3, $4, $5, $6, $7, $8, $9)
          returning dia_id`,
         [cabecera.parcelaId, cabecera.modeloId, cabecera.usuarioId, cabecera.imagenRuta,
           cabecera.imagenHash, cabecera.enfermedadId, cabecera.confianza,
           // Se guardan en un solo texto separado por " | " (null si no hay)
-          cabecera.advertencias && cabecera.advertencias.length ? cabecera.advertencias.join(' | ') : null],
+          cabecera.advertencias && cabecera.advertencias.length ? cabecera.advertencias.join(' | ') : null,
+          // Medidas de calidad de la foto (jsonb, script 13); null si el servicio no las envió
+          cabecera.calidad ? JSON.stringify(cabecera.calidad) : null],
       );
       const id = rows[0].dia_id;
 
       // Una fila por enfermedad con su probabilidad.
       for (const fila of detalle) {
         await cliente.query(
-          `insert into dia_detalle (det_dia_id, det_enf_id, det_probabilidad, det_supera_umbral)
-           values ($1, $2, $3, $4)`,
-          [id, fila.enfermedadId, fila.probabilidad, fila.detectada],
+          `insert into dia_detalle (det_dia_id, det_enf_id, det_probabilidad, det_supera_umbral, det_umbral)
+           values ($1, $2, $3, $4, $5)`,
+          [id, fila.enfermedadId, fila.probabilidad, fila.detectada, fila.umbral ?? null],
         );
       }
 
@@ -86,7 +88,7 @@ class PgDiagnosticoRepository extends DiagnosticoRepository {
     if (!rows[0]) return null;
 
     const detalle = await this.pool.query(
-      `select x.det_enf_id, e.enf_codigo, e.enf_nombre, x.det_probabilidad, x.det_supera_umbral
+      `select x.det_enf_id, e.enf_codigo, e.enf_nombre, x.det_probabilidad, x.det_supera_umbral, x.det_umbral
        from dia_detalle x join enfermedad e on e.enf_id = x.det_enf_id
        where x.det_dia_id = $1
        order by x.det_probabilidad desc`,
@@ -99,6 +101,8 @@ class PgDiagnosticoRepository extends DiagnosticoRepository {
       nombre: fila.enf_nombre,
       probabilidad: Number(fila.det_probabilidad),
       detectada: fila.det_supera_umbral,
+      // Umbral de decisión de esa clase (script 13); null en diagnósticos antiguos
+      umbral: fila.det_umbral === null || fila.det_umbral === undefined ? null : Number(fila.det_umbral),
     }));
     return diagnostico;
   }
@@ -141,6 +145,7 @@ class PgDiagnosticoRepository extends DiagnosticoRepository {
       fincaId: fila.fin_id,
       finca: fila.fin_nombre,
       modelo: fila.modelo,
+      metricasModelo: fila.mod_metricas || null,
       usuarioId: fila.dia_usu_id,
       usuario: fila.usu_nombres,
       enfermedadId: fila.dia_enf_id,
@@ -151,10 +156,12 @@ class PgDiagnosticoRepository extends DiagnosticoRepository {
       estado: fila.dia_estado,
       enfermedadConfirmadaId: fila.dia_enf_confirmada_id,
       enfermedadConfirmada: fila.enf_confirmada,
+      codigoConfirmada: fila.enf_confirmada_codigo,
       revisadoPor: fila.revisor,
       fechaRevision: fila.dia_fecha_revision,
       observaciones: fila.dia_observaciones,
       advertencias: fila.dia_advertencias ? fila.dia_advertencias.split(' | ') : [],
+      calidad: fila.dia_calidad || null,
       fecha: fila.dia_fecha,
     });
   }

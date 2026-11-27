@@ -6,7 +6,7 @@
 const AppError = require('../../../shared/errors/AppError');
 
 class Umbral {
-  constructor({ id, enfermedadId, enfermedad, codigo, tempMin, tempMax, humedadMin, horasMin, descripcion, fuente, provisional }) {
+  constructor({ id, enfermedadId, enfermedad, codigo, tempMin, tempMax, humedadMin, horasMin, descripcion, fuente, referencia = null, provisional }) {
     this.id = id;
     this.enfermedadId = enfermedadId;
     this.enfermedad = enfermedad;   // nombre en español
@@ -17,6 +17,7 @@ class Umbral {
     this.horasMin = horasMin;       // horas seguidas
     this.descripcion = descripcion;
     this.fuente = fuente;
+    this.referencia = referencia;   // { id, citaCorta, enlace } o null
     this.provisional = provisional; // true = falta confirmarlo con el técnico
   }
 

@@ -8,7 +8,7 @@ const Medicion = require('../domain/Medicion');
 
 const SELECT_MEDICION = `
   select m.med_id, m.med_sen_id, to_char(m.med_fecha, 'YYYY-MM-DD HH24:MI:SS') as med_fecha,
-         m.med_temperatura, m.med_humedad, m.med_luminosidad, m.med_origen
+         m.med_temperatura, m.med_humedad, m.med_humedad_absoluta, m.med_luminosidad, m.med_origen
   from medicion m`;
 
 // "hasta" incluye todo ese día: fecha < hasta + 1 día.
@@ -48,13 +48,14 @@ class PgMedicionRepository extends MedicionRepository {
     return rows.length > 0;
   }
 
-  async crear({ sensorId, fecha, temperatura, humedad, luminosidad, origen, usuarioCreaId }) {
+  async crear({ sensorId, fecha, temperatura, humedad, humedadAbsoluta, luminosidad, origen, usuarioCreaId }) {
     // Si no llega fecha, se usa la hora actual del servidor de base de datos.
     const { rows } = await this.pool.query(
-      `insert into medicion (med_sen_id, med_fecha, med_temperatura, med_humedad, med_luminosidad, med_origen, med_usuario_crea)
-       values ($1, coalesce($2::timestamp, date_trunc('second', localtimestamp)), $3, $4, $5, $6, $7)
+      `insert into medicion (med_sen_id, med_fecha, med_temperatura, med_humedad, med_humedad_absoluta,
+                             med_luminosidad, med_origen, med_usuario_crea)
+       values ($1, coalesce($2::timestamp, date_trunc('second', localtimestamp)), $3, $4, $5, $6, $7, $8)
        returning med_id`,
-      [sensorId, fecha, temperatura, humedad, luminosidad, origen, usuarioCreaId],
+      [sensorId, fecha, temperatura, humedad, humedadAbsoluta, luminosidad, origen, usuarioCreaId],
     );
     const resultado = await this.pool.query(`${SELECT_MEDICION} where m.med_id = $1`, [rows[0].med_id]);
     return this.aEntidad(resultado.rows[0]);
@@ -69,6 +70,7 @@ class PgMedicionRepository extends MedicionRepository {
       fecha: fila.med_fecha,
       temperatura: numero(fila.med_temperatura),
       humedad: numero(fila.med_humedad),
+      humedadAbsoluta: numero(fila.med_humedad_absoluta),
       luminosidad: numero(fila.med_luminosidad),
       origen: fila.med_origen,
     });

@@ -67,6 +67,16 @@ class UsuarioController {
       return next(error);
     }
   };
+
+  /** PATCH /api/v1/usuarios/:id/restablecer-contrasena · devuelve la contraseña temporal una sola vez */
+  restablecerContrasena = async (req, res, next) => {
+    try {
+      const datos = await this.casosDeUso.restablecerContrasena(leerId(req.params.id, 'id del usuario'), req.usuario);
+      return exito(res, 'Contraseña restablecida. Entréguela al usuario: deberá cambiarla al ingresar.', datos);
+    } catch (error) {
+      return next(error);
+    }
+  };
 }
 
 module.exports = UsuarioController;

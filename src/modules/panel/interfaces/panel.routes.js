@@ -9,8 +9,9 @@ const { requiereToken } = require('../../../shared/middlewares/auth.middleware')
 const { exito } = require('../../../shared/utils/respuesta');
 const PgPanelRepository = require('../infrastructure/PgPanelRepository');
 const ObtenerPanel = require('../application/ObtenerPanel');
+const PgUmbralRepository = require('../../clima/infrastructure/PgUmbralRepository');
 
-const obtenerPanel = new ObtenerPanel(new PgPanelRepository(pool));
+const obtenerPanel = new ObtenerPanel(new PgPanelRepository(pool), new PgUmbralRepository(pool));
 
 // Controlador corto: es una sola ruta de consulta.
 async function panel(req, res, next) {

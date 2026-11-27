@@ -22,7 +22,7 @@ function validarNombresYCorreo({ nombres, correo }, errores) {
 }
 
 class Usuario {
-  constructor({ id, cedula, nombres, correo, rol, activo, contrasenaHash, fechaCrea }) {
+  constructor({ id, cedula, nombres, correo, rol, activo, contrasenaHash, debeCambiar = false, fechaCrea }) {
     this.id = id;
     this.cedula = cedula;
     this.nombres = nombres;
@@ -30,6 +30,7 @@ class Usuario {
     this.rol = rol;
     this.activo = activo;
     this.contrasenaHash = contrasenaHash;
+    this.debeCambiar = debeCambiar; // true = tiene una contraseña temporal
     this.fechaCrea = fechaCrea;
   }
 
@@ -42,6 +43,7 @@ class Usuario {
       correo: this.correo,
       rol: this.rol,
       activo: this.activo,
+      debeCambiarContrasena: this.debeCambiar,
       fechaCrea: this.fechaCrea,
     };
   }

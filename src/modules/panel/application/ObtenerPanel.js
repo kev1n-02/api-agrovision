@@ -2,14 +2,23 @@
 // CAPA APPLICATION · Caso de uso: datos del panel de inicio
 // El productor ve solo sus fincas; técnico y administrador, todas.
 // El administrador además ve cuántos usuarios hay por rol.
+// También arma la serie de diagnósticos en el tiempo (para el gráfico) y
+// las alertas de riesgo por clima de las últimas 48 horas.
 // =====================================================================
 const AppError = require('../../../shared/errors/AppError');
-const { DIAS_PENDIENTE, DIAS_SIN_SEGUIMIENTO, enfermedadMasFrecuente, armarAlertas } = require('../domain/alertas');
+const {
+  DIAS_PENDIENTE, DIAS_SIN_SEGUIMIENTO, HORAS_RIESGO, enfermedadMasFrecuente, armarAlertas, detectarRiesgos,
+} = require('../domain/alertas');
+const { buscarPeriodos } = require('../../clima/domain/analisisClima');
 
 class ObtenerPanel {
-  /** @param {import('../domain/PanelRepository')} panelRepository */
-  constructor(panelRepository) {
+  /**
+   * @param {import('../domain/PanelRepository')} panelRepository
+   * @param {import('../../clima/domain/UmbralRepository')} umbralRepository
+   */
+  constructor(panelRepository, umbralRepository) {
     this.panelRepository = panelRepository;
+    this.umbralRepository = umbralRepository;
   }
 
   /**
@@ -25,14 +34,24 @@ class ObtenerPanel {
     const repo = this.panelRepository;
 
     // Las consultas no dependen entre sí: se lanzan a la vez para responder más rápido.
-    const [contadores, distribucion, ultimos, pendientes, noConcluyentes, sinSeguimiento] = await Promise.all([
+    // Hasta 31 días, el gráfico va por día; con más, por semana.
+    const unidad = periodo <= 31 ? 'day' : 'week';
+    const [contadores, distribucion, ultimos, pendientes, noConcluyentes, sinSeguimiento, enElTiempo, recientes, umbrales] = await Promise.all([
       repo.contadores(duenoId, periodo),
       repo.distribucionPorEnfermedad(duenoId, periodo),
       repo.ultimosDiagnosticos(duenoId, 5),
       repo.pendientesAntiguos(duenoId, DIAS_PENDIENTE),
       repo.noConcluyentes(duenoId, periodo),
       repo.tratamientosSinSeguimiento(duenoId, DIAS_SIN_SEGUIMIENTO),
+      repo.diagnosticosEnElTiempo(duenoId, periodo, unidad),
+      repo.medicionesRecientes(duenoId, HORAS_RIESGO),
+      this.umbralRepository.listar(),
     ]);
+    const riesgos = detectarRiesgos(recientes, umbrales, buscarPeriodos);
+    // Clima actual: la última lectura de sus sensores, si tiene menos de 6 horas
+    const ultima = recientes.reduce((m, x) => (!m || x.fecha > m.fecha ? x : m), null);
+    const seisHorasAtras = Date.now() - 6 * 3600 * 1000;
+    const climaActual = ultima && Date.parse(ultima.fecha.replace(' ', 'T')) >= seisHorasAtras ? ultima : null;
 
     const panel = {
       rol: actor.rol,
@@ -42,8 +61,10 @@ class ObtenerPanel {
         enfermedadMasFrecuente: enfermedadMasFrecuente(distribucion),
       },
       distribucion,
+      climaActual,   // { parcela, finca, fecha, temperatura, humedad } o null
+      enElTiempo: { unidad: unidad === 'day' ? 'dia' : 'semana', puntos: enElTiempo },
       ultimosDiagnosticos: ultimos,
-      alertas: armarAlertas({ pendientesAntiguos: pendientes, noConcluyentes, tratamientosSinSeguimiento: sinSeguimiento }),
+      alertas: armarAlertas({ pendientesAntiguos: pendientes, noConcluyentes, tratamientosSinSeguimiento: sinSeguimiento, riesgos }),
     };
 
     // El productor no gestiona borradores de informes.

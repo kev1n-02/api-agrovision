@@ -10,7 +10,7 @@ const Usuario = require('../domain/Usuario');
 // Columnas que se leen siempre, con el nombre del rol (join con usu_rol).
 const SELECT_USUARIO = `
   select u.usu_id, u.usu_cedula, u.usu_nombres, u.usu_correo,
-         u.usu_contrasena, u.usu_activo, u.usu_fecha_crea, r.rol_nombre
+         u.usu_contrasena, u.usu_activo, u.usu_debe_cambiar, u.usu_fecha_crea, r.rol_nombre
   from usuario u
   join usu_rol r on r.rol_id = u.usu_rol_id`;
 
@@ -49,12 +49,12 @@ class PgUsuarioRepository extends UsuarioRepository {
     return rows[0] ? rows[0].rol_id : null;
   }
 
-  async crear({ cedula, nombres, correo, contrasenaHash, rolId, usuarioCreaId }) {
+  async crear({ cedula, nombres, correo, contrasenaHash, rolId, usuarioCreaId, debeCambiar = false }) {
     const { rows } = await this.pool.query(
-      `insert into usuario (usu_rol_id, usu_cedula, usu_nombres, usu_correo, usu_contrasena, usu_usuario_crea)
-       values ($1, $2, $3, $4, $5, $6)
+      `insert into usuario (usu_rol_id, usu_cedula, usu_nombres, usu_correo, usu_contrasena, usu_usuario_crea, usu_debe_cambiar)
+       values ($1, $2, $3, $4, $5, $6, $7)
        returning usu_id`,
-      [rolId, cedula, nombres, correo, contrasenaHash, usuarioCreaId],
+      [rolId, cedula, nombres, correo, contrasenaHash, usuarioCreaId, debeCambiar],
     );
     return this.buscarPorId(rows[0].usu_id);
   }
@@ -94,11 +94,23 @@ class PgUsuarioRepository extends UsuarioRepository {
     return this.buscarPorId(id);
   }
 
+  /** La cambia el propio usuario: deja de ser temporal. */
   async cambiarContrasena(id, contrasenaHash) {
     await this.pool.query(
-      `update usuario set usu_contrasena = $2, usu_usuario_act = $1, usu_fecha_act = current_timestamp
+      `update usuario set usu_contrasena = $2, usu_debe_cambiar = false,
+              usu_usuario_act = $1, usu_fecha_act = current_timestamp
        where usu_id = $1`,
       [id, contrasenaHash],
+    );
+  }
+
+  /** La restablece el administrador: queda como temporal. */
+  async restablecerContrasena(id, contrasenaHash, usuarioActId) {
+    await this.pool.query(
+      `update usuario set usu_contrasena = $2, usu_debe_cambiar = true,
+              usu_usuario_act = $3, usu_fecha_act = current_timestamp
+       where usu_id = $1`,
+      [id, contrasenaHash, usuarioActId],
     );
   }
 
@@ -112,6 +124,7 @@ class PgUsuarioRepository extends UsuarioRepository {
       rol: fila.rol_nombre,
       activo: fila.usu_activo,
       contrasenaHash: fila.usu_contrasena,
+      debeCambiar: fila.usu_debe_cambiar,
       fechaCrea: fila.usu_fecha_crea,
     });
   }

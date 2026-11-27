@@ -14,6 +14,7 @@ const PgFincaRepository = require('../../fincas/infrastructure/PgFincaRepository
 const PgParcelaRepository = require('../../parcelas/infrastructure/PgParcelaRepository');
 const AccesoParcela = require('../../parcelas/application/AccesoParcela');
 const PgDiagnosticoRepository = require('../../diagnosticos/infrastructure/PgDiagnosticoRepository');
+const AlmacenImagenesDisco = require('../../diagnosticos/infrastructure/AlmacenImagenesDisco');
 const PgCatalogoRepository = require('../../catalogos/infrastructure/PgCatalogoRepository');
 const PgTratamientoRepository = require('../../tratamientos/infrastructure/PgTratamientoRepository');
 const PgMedicionRepository = require('../../sensores/infrastructure/PgMedicionRepository');
@@ -34,6 +35,8 @@ const controller = new InformeController(new InformeCasosDeUso({
   umbralRepository: new PgUmbralRepository(pool),
   generadorPdf: new PdfKitInforme(),
   bitacora: new BitacoraRepository(pool),
+  // La misma carpeta de fotos que usa el módulo de diagnósticos.
+  almacenImagenes: new AlmacenImagenesDisco(process.env.UPLOADS_DIR || 'uploads'),
 }));
 
 const tecnicos = [requiereToken, permitirRoles('ADMINISTRADOR', 'TECNICO')];
@@ -47,6 +50,7 @@ router.get('/informes', requiereToken, controller.listar);
 router.get('/informes/:id', requiereToken, controller.obtener);
 router.get('/informes/:id/pdf', requiereToken, controller.pdf);
 router.put('/informes/:id/propuesta', tecnicos, controller.actualizarPropuesta);
+router.put('/informes/:id/dictamen', tecnicos, controller.guardarDictamen);
 router.post('/informes/:id/emitir', tecnicos, controller.emitir);
 
 module.exports = router;

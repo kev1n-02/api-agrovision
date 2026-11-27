@@ -6,7 +6,7 @@
 // =====================================================================
 const AppError = require('../../../shared/errors/AppError');
 const Umbral = require('../domain/Umbral');
-const { resumir, evaluarCondiciones } = require('../domain/analisisClima');
+const { resumir, evaluarCondiciones, serieHoraria } = require('../domain/analisisClima');
 
 class ClimaCasosDeUso {
   /**
@@ -36,9 +36,11 @@ class ClimaCasosDeUso {
       parcela: { id: parcela.id, codigo: parcela.codigo, finca: parcela.finca },
       periodo: rango,
       resumen: resumir(mediciones),
+      serie: serieHoraria(mediciones),   // promedio por hora, para el gráfico
       condiciones: mediciones.length ? evaluarCondiciones(mediciones, umbrales) : [],
       nota: 'Las condiciones favorables se calculan con umbrales de la literatura. '
-        + 'Indican asociación, no causalidad. La humedad relativa ≥ 90 % se usa como aproximación a la hoja mojada.',
+        + 'Indican asociación, no causalidad. La humedad relativa ≥ 90 % se usa como aproximación a la hoja mojada '
+        + '(Sentelhas et al., 2008), porque los sensores no miden el mojado de la hoja.',
     };
   }
 

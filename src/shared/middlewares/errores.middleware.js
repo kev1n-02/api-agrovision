@@ -43,7 +43,18 @@ function manejarErrores(error, req, res, next) {
     return res.status(422).json({ ok: false, mensaje: 'Un valor está fuera del rango permitido.', errores: [] });
   }
 
-  // 5. Error inesperado: se registra en la consola del servidor, pero al
+  // 5. La base de datos está incompleta: falta una tabla (42P01) o una columna (42703).
+  //    Pasa cuando no se ejecutó alguno de los scripts SQL. Se avisa claro para corregirlo.
+  if (error.code === '42P01' || error.code === '42703') {
+    console.error('[BASE DE DATOS INCOMPLETA]', error.message);
+    return res.status(500).json({
+      ok: false,
+      mensaje: 'La base de datos no está completa: falta ejecutar un script SQL. Revise la consola de la API.',
+      errores: [],
+    });
+  }
+
+  // 6. Error inesperado: se registra en la consola del servidor, pero al
   //    usuario no se le muestran detalles internos (SQL, rutas, etc.).
   console.error('[ERROR]', error);
   return res.status(500).json({ ok: false, mensaje: 'Ocurrió un error inesperado. Intente nuevamente.', errores: [] });

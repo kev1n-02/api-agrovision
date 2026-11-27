@@ -7,8 +7,9 @@ const Seguimiento = require('../domain/Seguimiento');
 
 const SELECT_TRATAMIENTO = `
   select t.tra_id, t.tra_par_id, p.par_codigo, f.fin_id, f.fin_nombre, t.tra_dia_id,
-         t.tra_enf_id, e.enf_nombre, t.tra_usu_id, u.usu_nombres,
-         t.tra_objetivo, t.tra_acciones, t.tra_producto,
+         t.tra_enf_id, e.enf_nombre, e.enf_codigo, t.tra_usu_id, u.usu_nombres,
+         t.tra_objetivo, t.tra_acciones, t.tra_tipo_control, t.tra_producto, t.tra_ingrediente_activo,
+         t.tra_registro_agrocalidad, t.tra_dosis, t.tra_carencia_dias, t.tra_reingreso_horas, t.tra_epp,
          to_char(t.tra_fecha_inicio, 'YYYY-MM-DD') as tra_fecha_inicio,
          to_char(t.tra_fecha_fin, 'YYYY-MM-DD') as tra_fecha_fin,
          t.tra_estado,
@@ -26,13 +27,17 @@ class PgTratamientoRepository extends TratamientoRepository {
     this.pool = pool;
   }
 
-  async crear({ parcelaId, diagnosticoId, enfermedadId, responsableId, objetivo, acciones, producto, fechaInicio, fechaFin }) {
+  async crear({ parcelaId, diagnosticoId, enfermedadId, responsableId, objetivo, acciones, fechaInicio, fechaFin, ...control }) {
     const { rows } = await this.pool.query(
       `insert into tratamiento (tra_par_id, tra_dia_id, tra_enf_id, tra_usu_id, tra_objetivo, tra_acciones,
-                                tra_producto, tra_fecha_inicio, tra_fecha_fin, tra_usuario_crea)
-       values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $4)
+                                tra_fecha_inicio, tra_fecha_fin, tra_usuario_crea,
+                                tra_tipo_control, tra_producto, tra_ingrediente_activo, tra_registro_agrocalidad,
+                                tra_dosis, tra_carencia_dias, tra_reingreso_horas, tra_epp)
+       values ($1, $2, $3, $4, $5, $6, $7, $8, $4, $9, $10, $11, $12, $13, $14, $15, $16)
        returning tra_id`,
-      [parcelaId, diagnosticoId, enfermedadId, responsableId, objetivo, acciones, producto, fechaInicio, fechaFin],
+      [parcelaId, diagnosticoId, enfermedadId, responsableId, objetivo, acciones, fechaInicio, fechaFin,
+        control.tipoControl, control.producto, control.ingredienteActivo, control.registroAgrocalidad,
+        control.dosis, control.carenciaDias, control.reingresoHoras, control.epp],
     );
     return rows[0].tra_id;
   }
@@ -54,13 +59,17 @@ class PgTratamientoRepository extends TratamientoRepository {
     return rows.map((fila) => this.aEntidad(fila));
   }
 
-  async actualizar(id, { objetivo, acciones, producto, fechaInicio, fechaFin }, usuarioActId) {
+  async actualizar(id, { objetivo, acciones, fechaInicio, fechaFin, ...control }, usuarioActId) {
     await this.pool.query(
       `update tratamiento
-       set tra_objetivo = $2, tra_acciones = $3, tra_producto = $4, tra_fecha_inicio = $5, tra_fecha_fin = $6,
-           tra_usuario_act = $7, tra_fecha_act = current_timestamp
+       set tra_objetivo = $2, tra_acciones = $3, tra_fecha_inicio = $4, tra_fecha_fin = $5,
+           tra_tipo_control = $6, tra_producto = $7, tra_ingrediente_activo = $8, tra_registro_agrocalidad = $9,
+           tra_dosis = $10, tra_carencia_dias = $11, tra_reingreso_horas = $12, tra_epp = $13,
+           tra_usuario_act = $14, tra_fecha_act = current_timestamp
        where tra_id = $1`,
-      [id, objetivo, acciones, producto, fechaInicio, fechaFin, usuarioActId],
+      [id, objetivo, acciones, fechaInicio, fechaFin,
+        control.tipoControl, control.producto, control.ingredienteActivo, control.registroAgrocalidad,
+        control.dosis, control.carenciaDias, control.reingresoHoras, control.epp, usuarioActId],
     );
   }
 
@@ -135,11 +144,19 @@ class PgTratamientoRepository extends TratamientoRepository {
       diagnosticoId: fila.tra_dia_id,
       enfermedadId: fila.tra_enf_id,
       enfermedad: fila.enf_nombre,
+      codigo: fila.enf_codigo,
       responsableId: fila.tra_usu_id,
       responsable: fila.usu_nombres,
       objetivo: fila.tra_objetivo,
       acciones: fila.tra_acciones,
+      tipoControl: fila.tra_tipo_control,
       producto: fila.tra_producto,
+      ingredienteActivo: fila.tra_ingrediente_activo,
+      registroAgrocalidad: fila.tra_registro_agrocalidad,
+      dosis: fila.tra_dosis,
+      carenciaDias: fila.tra_carencia_dias,
+      reingresoHoras: fila.tra_reingreso_horas,
+      epp: fila.tra_epp,
       fechaInicio: fila.tra_fecha_inicio,
       fechaFin: fila.tra_fecha_fin,
       estado: fila.tra_estado,

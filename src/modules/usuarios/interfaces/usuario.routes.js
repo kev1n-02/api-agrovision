@@ -18,7 +18,7 @@ const UsuarioController = require('./usuario.controller');
 const usuarioRepository = new PgUsuarioRepository(pool);
 const bitacora = new BitacoraRepository(pool);
 const controller = new UsuarioController(
-  new UsuarioCasosDeUso(usuarioRepository, new RegistrarUsuario(usuarioRepository, contrasena, bitacora), bitacora),
+  new UsuarioCasosDeUso(usuarioRepository, new RegistrarUsuario(usuarioRepository, contrasena, bitacora), bitacora, contrasena),
 );
 
 const soloAdmin = [requiereToken, permitirRoles('ADMINISTRADOR')];
@@ -32,5 +32,6 @@ router.get('/usuarios/:id', soloAdmin, controller.obtener);
 router.post('/usuarios', soloAdmin, controller.crear);
 router.put('/usuarios/:id', soloAdmin, controller.actualizar);
 router.patch('/usuarios/:id/estado', soloAdmin, controller.cambiarEstado);
+router.patch('/usuarios/:id/restablecer-contrasena', soloAdmin, controller.restablecerContrasena);
 
 module.exports = router;

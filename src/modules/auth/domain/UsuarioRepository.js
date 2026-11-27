@@ -22,7 +22,7 @@ class UsuarioRepository {
   async buscarRolId(nombreRol) { throw new Error('Método no implementado'); }
 
   /** @returns {Promise<import('./Usuario')>} usuario creado */
-  async crear({ cedula, nombres, correo, contrasenaHash, rolId, usuarioCreaId }) { throw new Error('Método no implementado'); }
+  async crear({ cedula, nombres, correo, contrasenaHash, rolId, usuarioCreaId, debeCambiar }) { throw new Error('Método no implementado'); }
 
   // ---------- Administración ----------
 
@@ -35,7 +35,11 @@ class UsuarioRepository {
 
   async cambiarEstado(id, activo, usuarioActId) { throw new Error('Método no implementado'); }
 
+  /** La cambia el propio usuario: deja de ser temporal. */
   async cambiarContrasena(id, contrasenaHash) { throw new Error('Método no implementado'); }
+
+  /** La restablece el administrador: queda como temporal (debe cambiarla). */
+  async restablecerContrasena(id, contrasenaHash, usuarioActId) { throw new Error('Método no implementado'); }
 }
 
 module.exports = UsuarioRepository;

@@ -9,12 +9,18 @@ class InformeRepository {
   /** filtros: { parcelaId, duenoId, estado } — sin el contenido, para que la lista sea liviana */
   async listar(filtros) { throw new Error('Método no implementado'); }
   async actualizarContenido(id, contenido, propuestaTexto) { throw new Error('Método no implementado'); }
+  async guardarDictamen(id, dictamen, contenido) { throw new Error('Método no implementado'); }
   async emitir(id, usuarioId) { throw new Error('Método no implementado'); }
 }
 
 class GeneradorPdf {
-  /** @returns {Promise<Buffer>} el PDF del informe */
-  async generar(contenido, cabecera) { throw new Error('Método no implementado'); }
+  /**
+   * @param {object} contenido  Lo guardado al generar el informe
+   * @param {object} cabecera   Número, estado, fechas y quién lo generó o emitió
+   * @param {Array} fotos       Fotos de las hojas: { imagen, enfermedad, confianza, fecha }
+   * @returns {Promise<Buffer>} el PDF del informe
+   */
+  async generar(contenido, cabecera, fotos) { throw new Error('Método no implementado'); }
 }
 
 module.exports = { InformeRepository, GeneradorPdf };

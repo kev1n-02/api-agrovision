@@ -11,11 +11,13 @@ class UsuarioCasosDeUso {
    * @param {import('../../auth/domain/UsuarioRepository')} usuarioRepository
    * @param {import('../../auth/application/RegistrarUsuario')} registrarUsuario
    * @param {import('../../../shared/bitacora/BitacoraRepository')} bitacora
+   * @param {{ hashear: Function, generarTemporal: Function }} servicioContrasena
    */
-  constructor(usuarioRepository, registrarUsuario, bitacora) {
+  constructor(usuarioRepository, registrarUsuario, bitacora, servicioContrasena) {
     this.usuarioRepository = usuarioRepository;
     this.registrarUsuario = registrarUsuario;
     this.bitacora = bitacora;
+    this.servicioContrasena = servicioContrasena;
   }
 
   async listar(rol = null) {
@@ -77,6 +79,26 @@ class UsuarioCasosDeUso {
     const usuario = await this.usuarioRepository.cambiarEstado(id, activo, actor.id);
     await this.registrar(actor, activo ? 'ACTIVAR_USUARIO' : 'DESACTIVAR_USUARIO', id);
     return usuario.datosPublicos();
+  }
+
+  /**
+   * El administrador restablece la contraseña de un usuario que la olvidó:
+   * la API genera una contraseña temporal, la guarda como hash y la
+   * devuelve UNA sola vez para que el administrador se la entregue.
+   * En el siguiente ingreso el usuario debe cambiarla.
+   */
+  async restablecerContrasena(id, actor) {
+    if (id === actor.id) {
+      throw new AppError('Para cambiar su propia contraseña use «Mi cuenta».', 400);
+    }
+    const usuario = await this.buscar(id);
+    if (!usuario.activo) {
+      throw new AppError('El usuario está inactivo: actívelo antes de restablecer su contraseña.', 400);
+    }
+    const temporal = this.servicioContrasena.generarTemporal();
+    await this.usuarioRepository.restablecerContrasena(id, await this.servicioContrasena.hashear(temporal), actor.id);
+    await this.registrar(actor, 'RESTABLECER_CONTRASENA', id);
+    return { contrasenaTemporal: temporal };
   }
 
   async buscar(id) {

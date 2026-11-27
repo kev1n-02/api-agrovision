@@ -11,6 +11,10 @@ class PanelRepository {
   async noConcluyentes(duenoId, dias) { throw new Error('Método no implementado'); }
   async tratamientosSinSeguimiento(duenoId, diasMinimos) { throw new Error('Método no implementado'); }
   async usuariosPorRol() { throw new Error('Método no implementado'); }
+  /** Diagnósticos por día o por semana en el periodo, con los casos de cada enfermedad. */
+  async diagnosticosEnElTiempo(duenoId, dias, unidad) { throw new Error('Método no implementado'); }
+  /** Mediciones de las últimas N horas, de las parcelas activas (para la alerta de riesgo). */
+  async medicionesRecientes(duenoId, horas) { throw new Error('Método no implementado'); }
 }
 
 module.exports = PanelRepository;

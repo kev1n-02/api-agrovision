@@ -7,9 +7,11 @@ const Umbral = require('../domain/Umbral');
 const SELECT_UMBRAL = `
   select u.umb_id, u.umb_enf_id, e.enf_nombre, e.enf_codigo,
          u.umb_temp_min, u.umb_temp_max, u.umb_humedad_min, u.umb_horas_min,
-         u.umb_descripcion, u.umb_fuente, u.umb_provisional
+         u.umb_descripcion, u.umb_fuente, u.umb_provisional,
+         u.umb_ref_id, r.ref_cita_corta, coalesce('https://doi.org/' || r.ref_doi, r.ref_url) as ref_enlace
   from umbral_ambiental u
-  join enfermedad e on e.enf_id = u.umb_enf_id`;
+  join enfermedad e on e.enf_id = u.umb_enf_id
+  left join referencia r on r.ref_id = u.umb_ref_id`;
 
 class PgUmbralRepository extends UmbralRepository {
   /** @param {import('pg').Pool} pool */
@@ -54,6 +56,8 @@ class PgUmbralRepository extends UmbralRepository {
       horasMin: numero(fila.umb_horas_min),
       descripcion: fila.umb_descripcion,
       fuente: fila.umb_fuente,
+      // Referencia bibliográfica del umbral (script 12): cita corta y enlace.
+      referencia: fila.ref_cita_corta ? { id: fila.umb_ref_id, citaCorta: fila.ref_cita_corta, enlace: fila.ref_enlace } : null,
       provisional: fila.umb_provisional,
     });
   }

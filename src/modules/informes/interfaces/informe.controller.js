@@ -63,6 +63,16 @@ class InformeController {
     }
   };
 
+  /** PUT /api/v1/informes/:id/dictamen  { dictamen, aporteTratamiento } */
+  guardarDictamen = async (req, res, next) => {
+    try {
+      const informe = await this.casosDeUso.guardarDictamen(leerId(req.params.id, 'id del informe'), req.body || {}, req.usuario);
+      return exito(res, 'Dictamen guardado.', informe);
+    } catch (error) {
+      return next(error);
+    }
+  };
+
   /** POST /api/v1/informes/:id/emitir */
   emitir = async (req, res, next) => {
     try {

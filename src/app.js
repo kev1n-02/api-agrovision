@@ -4,6 +4,8 @@
 // =====================================================================
 const express = require('express');
 const cors = require('cors');
+const helmet = require('helmet');
+const morgan = require('morgan');
 
 const authRoutes = require('./modules/auth/interfaces/auth.routes');
 const fincaRoutes = require('./modules/fincas/interfaces/finca.routes');
@@ -21,6 +23,15 @@ const { rutaNoEncontrada, manejarErrores } = require('./shared/middlewares/error
 
 const app = express();
 
+// Registro de cada petición en la consola: método, ruta, código y tiempo
+// (hallazgo A2). Nunca muestra el cuerpo ni el token.
+app.use(morgan(':method :url :status - :response-time ms'));
+
+// Encabezados de seguridad HTTP (hallazgo A1). Entre otros, quita el
+// encabezado que anuncia que la API usa Express e impide que otra página
+// muestre la API dentro de un marco.
+app.use(helmet());
+
 // Solo los frontends listados en .env pueden llamar a la API desde el navegador.
 const origenesPermitidos = (process.env.CORS_ORIGENES || '').split(',').map((o) => o.trim());
 app.use(cors({ origin: origenesPermitidos }));
@@ -30,7 +41,7 @@ app.use(express.json({ limit: '1mb' }));
 
 // Ruta para comprobar que la API está viva.
 app.get('/api/v1/health', (req, res) => {
-  res.json({ ok: true, mensaje: 'API AgroVision funcionando', data: null });
+  res.json({ ok: true, mensaje: 'API Leafix funcionando', data: null });
 });
 
 // ---------- Rutas de los módulos ----------

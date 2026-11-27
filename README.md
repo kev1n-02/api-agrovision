@@ -4,7 +4,7 @@ API REST en Node.js + Express con Clean Architecture. Base de datos: PostgreSQL 
 
 ## 1. Instalar
 
-Requisitos: Node.js 18 o superior y la base `db_agrovision` creada con los scripts 01 y 02.
+Requisitos: Node.js 18 o superior y la base `db_agrovision` creada con los scripts de la carpeta `database` (en el orden de su `LEEME.md`).
 
 ```bash
 cd api-agrovision
@@ -13,7 +13,13 @@ npm install
 
 ## 2. Configurar
 
-Copiar `.env.example` como `.env` y cambiar `DB_PASSWORD` (la contraseña de PostgreSQL que usas en DBeaver) y `JWT_SECRET` (una frase larga que nadie conozca).
+Copiar `.env.example` como `.env` y completar:
+
+- `DB_USER=agrovision_app` y `DB_PASSWORD`: el usuario con permisos mínimos que crea el script `11_usuario_api.sql`.
+- `JWT_SECRET`: mínimo 32 caracteres. Generarlo con:
+  `node -e "console.log(require('crypto').randomBytes(48).toString('hex'))"`
+
+Si falta un dato o el secreto es corto, la API no arranca y dice qué corregir.
 
 ## 3. Crear el primer administrador
 
@@ -22,6 +28,9 @@ npm run crear-admin -- 1700000019 "Kevin Yalama" admin@agrovision.com Admin2026
 ```
 
 Orden de los datos: cédula, nombres, correo y contraseña. La cédula debe ser válida y la contraseña debe tener mínimo 8 caracteres, con letras y números.
+
+No hay registro público: las demás cuentas las crea el administrador desde la web (`POST /api/v1/usuarios`).
+Esas cuentas nacen con contraseña temporal: en el primer ingreso el usuario debe cambiarla.
 
 ## 4. Levantar la API
 
@@ -33,11 +42,18 @@ Debe mostrar `Conectado a PostgreSQL: db_agrovision` y `API AgroVision corriendo
 
 ## 5. Rutas disponibles
 
+Las rutas con token llevan el encabezado personalizado (no `Bearer`):
+
+```
+Authorization: ky- <token>
+```
+
+En Postman: pestaña **Headers**, clave `Authorization`, valor `ky- ` seguido del token.
+
 | Método | Ruta | Token | Descripción |
 | --- | --- | --- | --- |
 | GET | /api/v1/health | No | Comprueba que la API responde |
 | POST | /api/v1/auth/login | No | Inicia sesión y devuelve el token |
-| POST | /api/v1/auth/registro | No | Registra un usuario PRODUCTOR |
 | GET | /api/v1/auth/perfil | Sí | Datos del usuario conectado |
 | GET | /api/v1/fincas | Sí | Productor: sus fincas · Admin y Técnico: todas |
 | GET | /api/v1/fincas/:id | Sí | Una finca |
@@ -68,6 +84,7 @@ Debe mostrar `Conectado a PostgreSQL: db_agrovision` y `API AgroVision corriendo
 | POST | /api/v1/usuarios | Sí (Admin) | Crear usuario con cualquier rol (`rol` en el body) |
 | PUT | /api/v1/usuarios/:id | Sí (Admin) | Editar nombres, correo y rol |
 | PATCH | /api/v1/usuarios/:id/estado | Sí (Admin) | Activar o desactivar |
+| PATCH | /api/v1/usuarios/:id/restablecer-contrasena | Sí (Admin) | Genera una contraseña temporal (se muestra una sola vez) |
 | GET | /api/v1/enfermedades | Sí | Catálogo de enfermedades |
 | GET | /api/v1/enfermedades/:id | Sí | Enfermedad con sus recomendaciones |
 | PUT | /api/v1/enfermedades/:id | Sí (Admin, Técnico) | Editar textos (el código no cambia) |
@@ -85,11 +102,47 @@ Debe mostrar `Conectado a PostgreSQL: db_agrovision` y `API AgroVision corriendo
 | GET | /api/v1/diagnosticos/:id/imagen | Sí | La foto (verifica que no fue modificada) |
 | PATCH | /api/v1/diagnosticos/:id/revision | Sí (Admin, Técnico) | Confirmar o corregir (`estado`, `enfermedadId`, `observaciones`) |
 
-Los diagnósticos requieren ejecutar `06_diagnosticos.sql` y tener levantado el servicio Python del modelo (`ML_URL` en `.env`). Sin el servicio, la API responde 503 "El servicio de diagnóstico no está disponible".
+| POST | /api/v1/diagnosticos/:id/tratamientos | Sí (Admin, Técnico) | Tratamiento desde un diagnóstico ya revisado |
+| POST | /api/v1/parcelas/:parcelaId/tratamientos | Sí (Admin, Técnico) | Tratamiento sin diagnóstico (`enfermedadId` en el body) |
+| GET | /api/v1/parcelas/:parcelaId/tratamientos?estado= | Sí | Tratamientos de una parcela |
+| GET | /api/v1/tratamientos?estado=activo | Sí | Listado general (productor: sus fincas) |
+| GET | /api/v1/tratamientos/:id | Sí | Tratamiento + evaluaciones + evolución de la incidencia |
+| PUT | /api/v1/tratamientos/:id | Sí (Admin, Técnico) | Editar el plan (solo si está activo) |
+| PATCH | /api/v1/tratamientos/:id/estado | Sí (Admin, Técnico) | `cerrado` o `cancelado` (+ `fechaFin`) |
+| POST | /api/v1/tratamientos/:id/seguimientos | Sí (Admin, Técnico) | Evaluación: `fecha`, `hojasEvaluadas`, `hojasAfectadas`, `severidad` 0–5 |
 
-Las rutas de sensores y clima requieren ejecutar antes `05_sensores_umbrales.sql` en la base.
+| POST | /api/v1/parcelas/:parcelaId/informes | Sí (Admin, Técnico) | Generar informe en borrador (`desde`, `hasta`) |
+| GET | /api/v1/parcelas/:parcelaId/informes | Sí | Informes de una parcela (productor: solo emitidos) |
+| GET | /api/v1/informes?estado= | Sí | Listado general |
+| GET | /api/v1/informes/:id | Sí | Detalle con todo el contenido |
+| PUT | /api/v1/informes/:id/propuesta | Sí (Admin, Técnico) | Ajustar la propuesta de estudio (solo borrador) |
+| POST | /api/v1/informes/:id/emitir | Sí (Admin, Técnico) | Versión final (ya no cambia) |
+| GET | /api/v1/informes/:id/pdf | Sí | Descargar el PDF |
 
-Seguridad: en cada petición con token, la API comprueba en la base que el usuario siga activo y usa su rol actual. Si el administrador lo desactiva, su sesión deja de funcionar de inmediato.
+| GET | /api/v1/panel?dias=30 | Sí | Panel de inicio: tarjetas, distribución por enfermedad, últimos diagnósticos y alertas (según el rol) |
+
+Los informes requieren ejecutar `08_informes.sql`.
+
+Los diagnósticos requieren ejecutar `06_diagnosticos.sql` y `07_advertencias.sql`, y tener levantado el servicio Python del modelo (`ML_URL` en `.env`). Sin el servicio, la API responde 503 "El servicio de diagnóstico no está disponible".
+
+Las rutas de sensores y clima requieren ejecutar antes `05_sensores_umbrales.sql` y `09_humedad_absoluta.sql` en la base.
+
+Cuerpo de una medición (manual o del ESP32). Todos los valores son opcionales, pero debe llegar al menos uno:
+
+```json
+{ "fecha": "2026-11-17 08:00", "temperatura": 18.4, "humedad": 92, "humedadAbsoluta": 14.3, "luminosidad": 1500 }
+```
+
+`humedad` es la humedad relativa (%). `humedadAbsoluta` va en g/m³; si no se envía y llegan
+temperatura y humedad relativa, la API la calcula con la fórmula de Magnus.
+
+Seguridad (ver el documento de auditoría):
+
+- En cada petición con token, la API comprueba en la base que el usuario siga activo y usa su rol actual. Si el administrador lo desactiva, su sesión deja de funcionar de inmediato.
+- El token solo lleva id y rol, y se verifican su emisor (`agrovision-api`) y destino (`agrovision-app`).
+- Login: 5 intentos fallidos por correo (o 20 por IP) bloquean 15 minutos. El mensaje y el tiempo de respuesta son iguales exista o no el correo.
+- Con contraseña temporal, la API solo permite ver el perfil y cambiarla.
+- `helmet` agrega encabezados de seguridad y `morgan` registra cada petición en la consola.
 
 Permisos: el PRODUCTOR solo ve y modifica lo suyo; el TECNICO consulta todo pero no modifica; el ADMINISTRADOR hace todo.
 
@@ -115,6 +168,9 @@ src/
     ├── catalogos/             (enfermedades, recomendaciones y modelos)
     ├── auditoria/             (consulta de la bitácora)
     ├── diagnosticos/          (foto → modelo de IA → resultado → revisión del técnico)
+    ├── tratamientos/          (plan de manejo, evaluaciones y evolución de la incidencia)
+    ├── informes/              (informe fitosanitario: datos del periodo, clima, propuesta y PDF)
+    ├── panel/                 (datos de la página de inicio según el rol)
     └── auth/
         ├── domain/            Entidad Usuario, validación de cédula, contrato del repositorio
         ├── application/       Casos de uso: IniciarSesion, RegistrarUsuario, ObtenerPerfil

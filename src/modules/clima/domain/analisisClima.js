@@ -25,16 +25,42 @@ function estadistica(mediciones, variable) {
   };
 }
 
-/** Resumen del periodo: temperatura, humedad y luminosidad. */
+/** Resumen del periodo: temperatura, humedad (relativa y absoluta) y luminosidad. */
 function resumir(mediciones) {
   return {
     lecturas: mediciones.length,
     primera: mediciones.length ? mediciones[0].fecha : null,
     ultima: mediciones.length ? mediciones[mediciones.length - 1].fecha : null,
     temperatura: estadistica(mediciones, 'temperatura'),
-    humedad: estadistica(mediciones, 'humedad'),
+    humedad: estadistica(mediciones, 'humedad'),                   // relativa, %
+    humedadAbsoluta: estadistica(mediciones, 'humedadAbsoluta'),   // g/m³
     luminosidad: estadistica(mediciones, 'luminosidad'),
   };
+}
+
+/**
+ * Promedio de cada hora, para dibujar el gráfico del clima.
+ * Con lecturas cada 15 minutos, 7 días dan 672 lecturas; por hora son
+ * 168 puntos, suficientes para el gráfico y más livianos.
+ * @returns {Array<{ hora: string, temperatura: number|null, humedad: number|null, humedadAbsoluta: number|null }>}
+ */
+function serieHoraria(mediciones) {
+  const grupos = new Map();
+  for (const m of mediciones) {
+    const hora = `${m.fecha.slice(0, 13)}:00`;   // 'AAAA-MM-DD HH:00'
+    if (!grupos.has(hora)) grupos.set(hora, []);
+    grupos.get(hora).push(m);
+  }
+  const promedio = (lista, variable) => {
+    const valores = lista.map((m) => m[variable]).filter((v) => v !== null && v !== undefined);
+    return valores.length ? redondear(valores.reduce((a, b) => a + b, 0) / valores.length, 1) : null;
+  };
+  return [...grupos.entries()].map(([hora, lista]) => ({
+    hora,
+    temperatura: promedio(lista, 'temperatura'),
+    humedad: promedio(lista, 'humedad'),
+    humedadAbsoluta: promedio(lista, 'humedadAbsoluta'),
+  }));
 }
 
 /**
@@ -97,9 +123,10 @@ function evaluarCondiciones(mediciones, umbrales) {
         horasMin: umbral.horasMin,
         provisional: umbral.provisional,
         fuente: umbral.fuente,
+        referencia: umbral.referencia || null,
       },
     };
   });
 }
 
-module.exports = { resumir, buscarPeriodos, evaluarCondiciones, HUECO_MAXIMO_HORAS };
+module.exports = { resumir, serieHoraria, buscarPeriodos, evaluarCondiciones, HUECO_MAXIMO_HORAS };
